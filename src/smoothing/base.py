@@ -116,15 +116,17 @@ def create_smoother(
     index: Optional["NeighborIndex"] = None,
     knn_k: int = 32,
     eps_eig: float = 1e-6,
+    pca_dim: int | None = None,
 ) -> Smoother:
     """Factory function to create a smoother.
     
     Args:
-        mode: "isotropic" or "manifold"
+        mode: "isotropic", "manifold", or "projected_isotropic"
         sigma: Noise standard deviation
         index: kNN index for manifold smoothing (required if mode="manifold")
         knn_k: Number of neighbors for local PCA
         eps_eig: Minimum eigenvalue for PCA
+        pca_dim: Retained PCA components; None keeps min(K, D)
         
     Returns:
         Smoother instance
@@ -135,11 +137,26 @@ def create_smoother(
         from .isotropic import IsotropicSmoother
         return IsotropicSmoother(sigma=sigma)
     
+    elif mode in ("matched_norm_projected_isotropic", "matched_norm_ambient_isotropic"):
+        if index is None:
+            raise ValueError("Matched norm smoothing requires a kNN index")
+        from .matched_norm_projected_isotropic import MatchedNormProjectedIsotropicSmoother
+        from .matched_norm_ambient_isotropic import MatchedNormAmbientIsotropicSmoother
+        cls = (MatchedNormAmbientIsotropicSmoother if mode == "matched_norm_ambient_isotropic"
+               else MatchedNormProjectedIsotropicSmoother)
+        return cls(sigma, index, knn_k, eps_eig, pca_dim)
+
+    elif mode == "projected_isotropic":
+        if index is None:
+            raise ValueError("Projected isotropic smoothing requires a kNN index")
+        from .projected_isotropic import ProjectedIsotropicSmoother
+        return ProjectedIsotropicSmoother(sigma, index, knn_k, eps_eig, pca_dim)
+
     elif mode == "manifold":
         if index is None:
             raise ValueError("Manifold smoothing requires a kNN index")
         from .manifold import ManifoldSmoother
-        return ManifoldSmoother(sigma=sigma, index=index, knn_k=knn_k, eps_eig=eps_eig)
+        return ManifoldSmoother(sigma=sigma, index=index, knn_k=knn_k, eps_eig=eps_eig, pca_dim=pca_dim)
     
     else:
-        raise ValueError(f"Unknown smoothing mode: {mode}. Choose 'isotropic' or 'manifold'")
+        raise ValueError(f"Unknown smoothing mode: {mode}. Choose 'isotropic', 'projected_isotropic' or 'manifold'")

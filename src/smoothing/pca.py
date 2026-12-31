@@ -23,6 +23,8 @@ class LocalPCA:
     mean: np.ndarray
     evals: np.ndarray
     evecs: np.ndarray
+    raw_evals: np.ndarray | None = None
+    explained_variance_ratio: np.ndarray | None = None
     
     @property
     def n_components(self) -> int:
@@ -39,6 +41,7 @@ def fit_local_pca(
     neighbors: np.ndarray,
     eps_eig: float = 1e-6,
     n_components: int | None = None,
+    random_state: int | None = None,
 ) -> LocalPCA:
     """Fit local PCA on a set of neighbor vectors (reference-style).
     
@@ -51,6 +54,7 @@ def fit_local_pca(
         eps_eig: Minimum eigenvalue clamp to avoid division by zero
         n_components: Optional explicit PCA dimension. Because K samples are
             centered before PCA, an explicit dimension must be at most K-1.
+        random_state: Optional seed for sklearn randomized PCA solvers.
         
     Returns:
         LocalPCA object with mean, eigenvalues, and eigenvectors
@@ -79,7 +83,7 @@ def fit_local_pca(
                 f"pca_dim must be in [1, {max_meaningful_rank}] for "
                 f"K={K}, D={D}; got {fitted_components}"
             )
-    pca = PCA(n_components=fitted_components)
+    pca = PCA(n_components=fitted_components, random_state=random_state)
     pca.fit(centered)
     
     ev = np.maximum(pca.explained_variance_.astype(np.float32), eps_eig)
@@ -88,7 +92,9 @@ def fit_local_pca(
     Vt = pca.components_.astype(np.float32)  # (n_components, D)
     evecs = Vt.T  # (D, n_components)
     
-    return LocalPCA(mean=mean, evals=ev, evecs=evecs)
+    return LocalPCA(mean=mean, evals=ev, evecs=evecs,
+                    raw_evals=pca.explained_variance_.astype(np.float64),
+                    explained_variance_ratio=pca.explained_variance_ratio_.astype(np.float64))
 
 
 def whiten(vector: np.ndarray, pca: LocalPCA) -> np.ndarray:

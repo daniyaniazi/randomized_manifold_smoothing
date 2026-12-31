@@ -38,9 +38,9 @@ class ManifoldSmoother(Smoother):
     For each anchor:
     1. Find k nearest neighbors from the index
     2. Fit local PCA on the neighborhood
-    3. Whiten the anchor: w = (x @ V) / sqrt(λ)
-    4. Add isotropic noise in whitened space: w' = w + N(0, σ²I)
-    5. Unwhiten back: x' = (w' * sqrt(λ)) @ V.T + mean
+    3. Sample Gaussian noise in PCA coordinates: n ~ N(0, alpha^2 I)
+    4. Map noise to input space: delta = (n * sqrt(eigenvalues)) @ V.T
+    5. Add noise to the original anchor: x' = x + delta
     
     This ensures noise is scaled according to local variance directions,
     respecting the data manifold geometry.
@@ -323,17 +323,19 @@ class ManifoldSmoother(Smoother):
         evals_ = np.zeros((N, K), dtype=np.float32)
         evecs_ = np.zeros((N, D, K), dtype=np.float32)
 
-        missing = 0
+        missing = [str(img_path) for img_path, _ in dataset.samples
+                   if Path(img_path).stem not in stems]
+        if missing:
+            examples = ', '.join(missing[:3])
+            raise ValueError(
+                f'PCA cache {npz_path} is missing {len(missing)}/{N} dataset images '
+                f'(examples: {examples}). Rebuild the cache for this dataset.'
+            )
         for i, (img_path, _) in enumerate(dataset.samples):
             stem = Path(img_path).stem
-            if stem in stems:
-                means[i]  = raw[f'{stem}_mean']
-                evals_[i] = raw[f'{stem}_evals'][:K]
-                evecs_[i] = raw[f'{stem}_evecs'][:, :K]
-            else:
-                missing += 1
-        if missing:
-            print(f'  WARNING: {missing}/{N} images missing from cache.')
+            means[i]  = raw[f'{stem}_mean']
+            evals_[i] = raw[f'{stem}_evals'][:K]
+            evecs_[i] = raw[f'{stem}_evecs'][:, :K]
         print(f'  GPU tensors: N={N} D={D} K={K} -> {device}')
         return {
             'mean':  torch.from_numpy(means).to(device),

@@ -28,7 +28,7 @@ def _dict_to_dataclass(dc_cls, d: dict | None):
 def load_certify_config(path: str | Path) -> CertifyConfig:
     """Load a certification YAML config into a CertifyConfig dataclass."""
     raw = yaml.safe_load(Path(path).read_text())
-    return CertifyConfig(
+    cfg = CertifyConfig(
         experiment_name=raw.get("experiment_name", "celeba_certify"),
         seed=raw.get("seed", 73),
         device=raw.get("device", "cuda"),
@@ -41,6 +41,17 @@ def load_certify_config(path: str | Path) -> CertifyConfig:
         output=_dict_to_dataclass(CertifyOutputConfig, raw.get("output")),
         checkpoint=_dict_to_dataclass(CertifyCheckpointConfig, raw.get("checkpoint")),
     )
+    if cfg.smoothing.matched_norm not in (None, "projected", "ambient"):
+        raise ValueError("matched_norm must be null, projected, or ambient")
+    if cfg.smoothing.projected_isotropic and cfg.smoothing.matched_norm:
+        raise ValueError("Choose one baseline")
+    if cfg.smoothing.projected_isotropic or cfg.smoothing.matched_norm:
+        if cfg.smoothing.mode != "pixel" or not cfg.smoothing.use_manifold or cfg.smoothing.scale_noise:
+            raise ValueError("PCA baselines require pixel mode, use_manifold=true and scale_noise=false")
+    if cfg.index.non_ood_attribute:
+        from src.indexing.non_ood_reference import normalize_non_ood_config
+        normalize_non_ood_config(cfg)
+    return cfg
 
 
 def save_certify_config(cfg: CertifyConfig, path: str | Path) -> None:

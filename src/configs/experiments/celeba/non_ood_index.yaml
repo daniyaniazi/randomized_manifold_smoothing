@@ -1,0 +1,18 @@
+# Build only new non-OOD pixel reference indices; never certify or train.
+source_config: src/configs/experiments/certify_celeba_pixel.yaml
+output_root: output/smile_classification/celeba/index/non_ood
+certification_output_root: output
+batch_size: 16
+num_workers: 4
+attributes:
+  - Wearing_Hat
+  - Eyeglasses
+  - Male
+  - Wearing_Lipstick
+  - Mouth_Slightly_Open
+  - High_Cheekbones
+  - Big_Lips
+  - Narrow_Eyes
+  - Mustache
+  - No_Beard
+  - Rosy_Cheeks

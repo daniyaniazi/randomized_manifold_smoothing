@@ -62,6 +62,9 @@ class CertifyVAEConfig:
 class CertifySmoothingConfig:
     mode: str = "pixel"  # pixel | latent | both
     sigma: float = 0.25
+    sigma_values: Optional[list[float]] = None
+    projected_isotropic: bool = False
+    matched_norm: Optional[str] = None  # projected | ambient
     n0_samples: int = 64  # pilot samples for class selection (paper CERTIFY stage-1)
     n_samples: int = 100  # Monte Carlo samples for certification
     knn_k: int = 64
@@ -75,6 +78,7 @@ class CertifySmoothingConfig:
 
 @dataclass
 class CertifyIndexConfig:
+    non_ood_attribute: Optional[str] = None  # auto uses dataset.ood_attribute
     backend: str = "annoy"  # annoy | faiss | torch
     metric: str = "euclidean"  # angular (cosine) | euclidean — set in config yaml
     n_trees: int = 50
@@ -85,6 +89,7 @@ class CertifyIndexConfig:
 
 @dataclass
 class CertifyOutputConfig:
+    neighborhood_geodesic_index_path: Optional[str] = None
     seed_ablation: bool = False
     output_dir: str = "output/certification"
     save_results: bool = True

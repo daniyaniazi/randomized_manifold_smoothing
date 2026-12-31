@@ -66,6 +66,9 @@ from src.models.resnet import build_resnet_classifier
 from src.models.VAE import ConvVAE, load_checkpoint as load_vae_checkpoint
 from src.smoothing.isotropic import IsotropicSmoother
 from src.smoothing.manifold import ManifoldSmoother
+from src.smoothing.projected_isotropic import ProjectedIsotropicSmoother
+from src.smoothing.matched_norm_projected_isotropic import MatchedNormProjectedIsotropicSmoother
+from src.smoothing.matched_norm_ambient_isotropic import MatchedNormAmbientIsotropicSmoother
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -113,8 +116,8 @@ def resolve_classifier_checkpoint(cfg) -> str:
                 raise FileNotFoundError(
                     f"OOD classifier not found: {ckpt}\n"
                     f"Train it first with:\n"
-                    f"  ./server_scripts/submit_smile_celeba_ood_classifiers.sh "
-                    f"--attrs \"{ood_attr}\""
+                    f"  python -m src.experiments.training.resnet_smile.main "
+                    f"--config src/configs/training/smile_resnet_celeba.yaml --ood_attr {ood_attr}"
                 )
         else:
             _log(f"Standard classifier checkpoint: {ckpt}"
@@ -241,18 +244,29 @@ class CertifyPaths:
         index_base = base_dir / "index"
         pixel_index_dir = index_base / "pixel" / cfg.index.backend / cfg.index.metric
         latent_index_dir = index_base / "latent" / cfg.index.backend / cfg.index.metric
+        if cfg.index.pixel_index_path:
+            pixel_index_dir = Path(cfg.index.pixel_index_path).parent
+        if cfg.index.latent_index_path:
+            latent_index_dir = Path(cfg.index.latent_index_path).parent
         
         # Certify output path:
         #   standard : certify/{mode}/sigma_{s}/
         #   OOD      : certify_ood/{attr}/{mode}/sigma_{s}/
         sigma_tag = f"sigma_{cfg.smoothing.sigma:.2f}".replace(".", "_")
         mode_tag = f"{cfg.smoothing.mode}_{'manifold' if cfg.smoothing.use_manifold else 'isotropic'}"
+        if cfg.smoothing.projected_isotropic:
+            mode_tag = f"{cfg.smoothing.mode}_projected_isotropic"
+        elif cfg.smoothing.matched_norm:
+            mode_tag = f"{cfg.smoothing.mode}_matched_norm_{cfg.smoothing.matched_norm}"
         ood_attr = getattr(cfg.dataset, "ood_attribute", None)
-        if ood_attr:
+        if cfg.index.non_ood_attribute:
+            mode_dir = base_dir / "certify_non_ood" / cfg.index.non_ood_attribute.lower() / mode_tag
+        elif ood_attr:
             mode_dir = base_dir / "certify_ood" / ood_attr.lower() / mode_tag
         else:
             mode_dir = base_dir / "certify" / mode_tag
 
+        certify_root = mode_dir.parent
         mode_dir = seed_mode_dir(mode_dir, cfg.output.seed_ablation, cfg.seed)
         ablation_study = getattr(cfg.output, "ablation_study", None)
         ablation_variant = getattr(cfg.output, "ablation_variant", None)
@@ -273,7 +287,7 @@ class CertifyPaths:
             base_dir=base_dir,
             dataset_dir=base_dir / "dataset",
             index_dir=index_base,
-            certify_dir=base_dir / "certify",
+            certify_dir=certify_root,
             pixel_index_dir=pixel_index_dir,
             latent_index_dir=latent_index_dir,
             experiment_dir=experiment_dir,
@@ -335,11 +349,15 @@ def get_train_test_samples(cfg: CertifyConfig) -> Tuple[List[Tuple[str, int]], L
             test_samples = [(p, l) for p, l in train_samples
                             if attr_map.get(Path(p).name, -1) == 1]
             _log(f"OOD certification: {len(test_samples)} train-partition attr=1 samples "
-                 f"(index consistent — full {len(train_samples)} train vectors kept)")
+                 f"(selected from {len(train_samples)} original training images)")
         else:
             test_samples = list(bundle.test_loader.dataset.samples)
     else:
         test_samples = list(bundle.test_loader.dataset.samples)
+
+    if cfg.index.non_ood_attribute:
+        from src.indexing.non_ood_reference import certification_references
+        train_samples = certification_references(cfg, train_samples)
 
     _log(f"Train samples (index): {len(train_samples)}, Certify samples: {len(test_samples)}")
     return train_samples, test_samples
@@ -550,13 +568,41 @@ def load_or_build_latent_index(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+def _pca_smoother_class(cfg):
+    if cfg.smoothing.matched_norm == "ambient":
+        return MatchedNormAmbientIsotropicSmoother
+    if cfg.smoothing.matched_norm == "projected":
+        return MatchedNormProjectedIsotropicSmoother
+    if cfg.smoothing.projected_isotropic:
+        return ProjectedIsotropicSmoother
+    return ManifoldSmoother
+
+
+def _record_pca_geometry(result, smoother, pca, sigma):
+    source_evals = pca.raw_evals if isinstance(smoother, ProjectedIsotropicSmoother) and pca.raw_evals is not None else pca.evals
+    result["source_eigenvalues"] = source_evals.tolist()
+    if isinstance(smoother, ProjectedIsotropicSmoother):
+        evals = np.ones_like(pca.evals)
+        alpha = float(sigma)
+    elif hasattr(smoother, "noise_std"):
+        evals = smoother.certificate_eigenvalues(pca)
+        alpha = smoother.noise_std(pca)
+    else:
+        evals = pca.evals
+        alpha = (float(sigma) / np.sqrt(max(float(evals[0]), 1e-12))
+                 if smoother._scale_noise else float(sigma))
+    result["eigenvalues"] = evals.tolist()
+    result["lambda_max"] = float(evals[0])
+    result["alpha"] = float(alpha)
+
+
 def create_pixel_smoother(
     cfg: CertifyConfig,
     index: Optional[NeighborIndex] = None,
 ) -> IsotropicSmoother | ManifoldSmoother:
     """Create pixel-space smoother based on config."""
     if cfg.smoothing.use_manifold and index is not None:
-        return ManifoldSmoother(
+        return _pca_smoother_class(cfg)(
             sigma=cfg.smoothing.sigma,
             index=index,
             knn_k=cfg.smoothing.knn_k,
@@ -573,7 +619,7 @@ def create_latent_smoother(
 ) -> IsotropicSmoother | ManifoldSmoother:
     """Create latent-space smoother based on config."""
     if cfg.smoothing.use_manifold and index is not None:
-        return ManifoldSmoother(
+        return _pca_smoother_class(cfg)(
             sigma=cfg.smoothing.sigma,
             index=index,
             knn_k=cfg.smoothing.knn_k,
@@ -611,6 +657,7 @@ def make_pixel_sample_fn(
         def _sample():
             noisy_flat = smoother.sample_from_cached(cached)
             return torch.from_numpy(noisy_flat.reshape(shape)).float()
+        _sample.cached_pca = cached
         return _sample
     else:
         def _sample():
@@ -664,6 +711,7 @@ def make_latent_sample_fn(
                 z_t = torch.from_numpy(z_noised[None, :]).to(device=device, dtype=torch.float32)
                 x_hat = vae.decode(z_t)
             return x_hat.squeeze(0).cpu()
+        _sample.cached_pca = cached
         return _sample
     else:
         def _sample():
@@ -1585,6 +1633,21 @@ def certify_single_sample(
         transforms.ToPILImage()(img_tensor.clamp(0, 1))
     ).unsqueeze(0).to(device)  # (1, C, H, W)
 
+    alpha_noise = sigma
+    cached = getattr(sample_fn, "cached_pca", None)
+    if cached is not None and hasattr(smoother, "noise_std"):
+        alpha_noise = smoother.noise_std(cached.pca)
+    elif hasattr(smoother, "noise_std") and gpu_cache is not None and sample_index is not None:
+        from types import SimpleNamespace
+        evals = gpu_cache["evals"][sample_index].detach().cpu().numpy()
+        pca = SimpleNamespace(evals=evals, n_components=len(evals),
+                              dim=gpu_cache["evecs"].shape[1])
+        alpha_noise = smoother.noise_std(pca)
+    elif cached is not None and getattr(smoother, "_scale_noise", False):
+        alpha_noise = sigma / np.sqrt(max(float(cached.pca.evals[0]), 1e-12))
+    elif gpu_cache is not None and sample_index is not None and getattr(smoother, "_scale_noise", False):
+        alpha_noise = sigma / np.sqrt(max(float(gpu_cache["evals"][sample_index, 0].item()), 1e-12))
+
     total = n0_samples + n_samples
     class_counts_n0 = np.zeros(2, dtype=np.int64)
     class_counts_n  = np.zeros(2, dtype=np.int64)
@@ -1648,7 +1711,7 @@ def certify_single_sample(
     cert = certify_token_from_counts_two_stage_paper(
         class_counts_n0=class_counts_n0,
         class_counts_n=class_counts_n,
-        alpha_noise=sigma,
+        alpha_noise=alpha_noise,
         alpha_conf=alpha_conf,
         abstain_label=-1,
     )
@@ -1971,9 +2034,7 @@ def run_certification(cfg: CertifyConfig, profile_runtime: bool = False) -> Dict
         if isinstance(pixel_smoother, ManifoldSmoother) and cfg.smoothing.mode == "pixel":
             cached = pixel_smoother.compute_pca(img_tensor.numpy().reshape(-1))
             _lmax = float(cached.pca.evals[0])
-            result["eigenvalues"] = cached.pca.evals.tolist()
-            result["lambda_max"] = _lmax
-            result["alpha"] = float(cfg.smoothing.sigma) / float(np.sqrt(max(_lmax, 1e-12)))
+            _record_pca_geometry(result, _active_smoother, cached.pca, cfg.smoothing.sigma)
         elif isinstance(latent_smoother, ManifoldSmoother) and cfg.smoothing.mode == "latent" and vae is not None:
             with torch.no_grad():
                 x_vae = img_tensor.unsqueeze(0).to(device)
@@ -1982,9 +2043,7 @@ def run_certification(cfg: CertifyConfig, profile_runtime: bool = False) -> Dict
                 mu, _ = vae.encode(x_vae)
             cached = latent_smoother.compute_pca(mu.cpu().numpy().reshape(-1))
             _lmax = float(cached.pca.evals[0])
-            result["eigenvalues"] = cached.pca.evals.tolist()
-            result["lambda_max"] = _lmax
-            result["alpha"] = float(cfg.smoothing.sigma) / float(np.sqrt(max(_lmax, 1e-12)))
+            _record_pca_geometry(result, _active_smoother, cached.pca, cfg.smoothing.sigma)
 
         results.append(result)
         
@@ -2703,21 +2762,12 @@ def run_certification_multi_sigma(cfg: CertifyConfig, sigma_values: List[float])
 
     # ── per-sigma state — load partial checkpoints, skip completed ────────────
     def _sigma_experiment_dir(sigma: float) -> Path:
-        """Same path formula as CertifyPaths.from_config but for a given sigma."""
-        sigma_tag = f"sigma_{sigma:.2f}".replace(".", "_")
-        mode_tag = f"{cfg.smoothing.mode}_{'manifold' if cfg.smoothing.use_manifold else 'isotropic'}"
-        if ood_attr:
-            mode_dir = paths.base_dir / "certify_ood" / ood_attr.lower() / mode_tag
-        else:
-            mode_dir = paths.base_dir / "certify" / mode_tag
-        mode_dir = seed_mode_dir(mode_dir, cfg.output.seed_ablation, cfg.seed)
-        ablation_study = getattr(cfg.output, "ablation_study", None)
-        ablation_variant = getattr(cfg.output, "ablation_variant", None)
-        if ablation_study:
-            return mode_dir / "ablation" / sigma_tag / str(ablation_study) / str(ablation_variant)
-        return mode_dir / sigma_tag
+        """Use the same routing as single-sigma certification."""
+        from copy import deepcopy
+        sigma_cfg = deepcopy(cfg)
+        sigma_cfg.smoothing.sigma = sigma
+        return CertifyPaths.from_config(sigma_cfg).experiment_dir
 
-    # Build per-sigma mutable state dicts
     sigma_states: Dict[float, Dict] = {}
     active_sigmas: List[float] = []
     for sigma in sigma_values:
@@ -2844,11 +2894,11 @@ def run_certification_multi_sigma(cfg: CertifyConfig, sigma_values: List[float])
                 reset_seed_stream(cfg.seed, idx, float(sigma))
             # Build sigma-specific smoother (cheap — no kNN, just sets sigma)
             if cfg.smoothing.use_manifold:
-                _pix_sm = ManifoldSmoother(sigma=sigma, index=pixel_index,
+                _pix_sm = _pca_smoother_class(cfg)(sigma=sigma, index=pixel_index,
                                            knn_k=cfg.smoothing.knn_k, eps_eig=cfg.smoothing.eps_eig,
                                            scale_noise=getattr(cfg.smoothing, 'scale_noise', True),
                                            pca_dim=getattr(cfg.smoothing, "pca_dim", None)) if pixel_index else IsotropicSmoother(sigma=sigma)
-                _lat_sm = ManifoldSmoother(sigma=sigma, index=latent_index,
+                _lat_sm = _pca_smoother_class(cfg)(sigma=sigma, index=latent_index,
                                            knn_k=cfg.smoothing.knn_k, eps_eig=cfg.smoothing.eps_eig,
                                            scale_noise=getattr(cfg.smoothing, 'scale_noise', True),
                                            pca_dim=getattr(cfg.smoothing, "pca_dim", None)) if latent_index else IsotropicSmoother(sigma=sigma)
@@ -2871,6 +2921,7 @@ def run_certification_multi_sigma(cfg: CertifyConfig, sigma_values: List[float])
                     def _sfn(_sm=_pix_sm, _pc=_pca_cached, _shape=img_tensor.shape):
                         noisy_flat = _sm.sample_from_cached(_pc)
                         return torch.from_numpy(noisy_flat.reshape(_shape)).float()
+                    _sfn.cached_pca = _pca_cached
                     _sample_fn = _sfn
                 else:  # latent
                     _lat_sm.sigma = sigma
@@ -2879,6 +2930,7 @@ def run_certification_multi_sigma(cfg: CertifyConfig, sigma_values: List[float])
                         with torch.no_grad():
                             z_t = torch.from_numpy(z_noised[None, :]).to(device=device, dtype=torch.float32)
                             return vae.decode(z_t).squeeze(0).cpu()
+                    _sfn.cached_pca = _pca_cached
                     _sample_fn = _sfn
             else:
                 _sample_fn = None  # isotropic → GPU batch path in certify_single_sample
@@ -2942,7 +2994,7 @@ def run_certification_multi_sigma(cfg: CertifyConfig, sigma_values: List[float])
                     _lmax = None
                 if _lmax is not None:
                     result["lambda_max"] = _lmax
-                    result["alpha"] = float(sigma) / float(np.sqrt(max(_lmax, 1e-12)))
+                    _record_pca_geometry(result, _active_smoother, _pca_cached.pca, sigma)
 
             state["results"].append(result)
             if cert.abstained:

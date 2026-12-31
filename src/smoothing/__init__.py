@@ -14,7 +14,10 @@ PCA utilities:
     - whiten/unwhiten: Transform to/from whitened space
 """
 
+from .matched_norm_projected_isotropic import MatchedNormProjectedIsotropicSmoother
+from .matched_norm_ambient_isotropic import MatchedNormAmbientIsotropicSmoother
 from .base import Smoother, SmoothingResult, create_smoother
+from .projected_isotropic import ProjectedIsotropicSmoother
 from .isotropic import IsotropicSmoother
 from .manifold import ManifoldSmoother, CachedPCA
 from .pca import LocalPCA, fit_local_pca, whiten, unwhiten, reconstruct, reconstruction_error
@@ -25,6 +28,9 @@ __all__ = [
     "SmoothingResult",
     "create_smoother",
     "IsotropicSmoother",
+    "ProjectedIsotropicSmoother",
+    "MatchedNormProjectedIsotropicSmoother",
+    "MatchedNormAmbientIsotropicSmoother",
     "ManifoldSmoother",
     "CachedPCA",
     # PCA utilities
