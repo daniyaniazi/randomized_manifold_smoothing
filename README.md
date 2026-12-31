@@ -5,13 +5,12 @@
 **ICLR 2027**
 
 [Daniya Niazi](https://github.com/daniyaniazi)<sup>1</sup> ·
-[Alaa Anani](https://alaaanani.github.io/)<sup>2,3</sup> ·
+[Alaa Anani](https://alaaanani.github.io/)<sup>2</sup> ·
 [Bernt Schiele](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/people/bernt-schiele)<sup>2</sup> ·
 [Jonas Fischer](https://explainablemachines.com/team/)<sup>2</sup>
 
 <sup>1</sup> Saarland University &nbsp;&nbsp;
-<sup>2</sup> Max Planck Institute for Informatics &nbsp;&nbsp;
-<sup>3</sup> CISPA Helmholtz Center for Information Security
+<sup>2</sup> Max Planck Institute for Informatics
 
 [![arXiv](https://img.shields.io/badge/arXiv-2611.36126-b31b1b.svg)](https://arxiv.org/abs/2611.36126)
 [![OpenReview](https://img.shields.io/badge/OpenReview-Paper-8c1b13.svg)](https://openreview.net/forum?id=junLsbcJhV)
