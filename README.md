@@ -41,7 +41,7 @@
 
 ## Method and results
 
-For an input $x$, RMS retrieves $k$ neighbors from a reference index and fits PCA to the neighborhood. If $V$ contains the retained directions and $\lambda$ their eigenvalues, the implementation adds a perturbation of the form $V\operatorname{diag}(\sqrt{\lambda})z$ to the original input, with Gaussian $z$. Isotropic smoothing instead adds Gaussian noise directly in all coordinates. The local basis is held fixed while sampling an input's noisy predictions.
+For an input $x$, RMS retrieves $k$ neighbors from a reference index and fits PCA to the neighborhood. If $V$ contains the retained directions and $\lambda$ their eigenvalues, the implementation adds a perturbation of the form $V\,\mathrm{diag}(\sqrt{\lambda})\,z$ to the original input, with Gaussian $z$. Isotropic smoothing instead adds Gaussian noise directly in all coordinates. The local basis is held fixed while sampling an input's noisy predictions.
 
 For classification, independent pilot and estimation samples select a class and estimate a confidence bound. The method abstains when it cannot certify a majority. The classification and segmentation experiments compare noise applied to the same fixed base models.
 
