@@ -19,9 +19,9 @@
 
 </div>
 
-<!-- Overview figure placeholder: add docs/images/overview.png and uncomment below.
-<p align="center"><img src="docs/images/overview.png" alt="Overview of randomized manifold smoothing" width="95%"></p>
--->
+<!-- Overview figure placeholder: add docs/images/overview.png and uncomment below. -->
+<p align="center"><img src="docs/images/Teaser.png" alt="Overview of randomized manifold smoothing" width="95%"></p>
+
 
 **TL;DR.** Randomized manifold smoothing (RMS) adapts Gaussian perturbations to the local geometry around each input. Instead of adding noise equally in every direction, RMS finds nearby examples, fits local PCA, and shapes noise along the resulting directions. This repository provides experiments for image classification, semantic segmentation, distribution shifts, and CLIP image–text retrieval.
 
