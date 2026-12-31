@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" role="img" aria-label="Randomized Manifold Smoothing logo">
+  <defs>
+    <linearGradient id="rms-gradient" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#8128ef"/>
+      <stop offset="1" stop-color="#348ff1"/>
+    </linearGradient>
+  </defs>
+  <path d="M10 58 C26 28 40 27 59 46 S90 65 110 30 L110 46 C92 78 76 80 57 62 S26 43 10 74 Z" fill="url(#rms-gradient)" opacity=".15"/>
+  <path d="M10 58 C26 28 40 27 59 46 S90 65 110 30" fill="none" stroke="url(#rms-gradient)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M10 74 C26 43 40 43 57 62 S92 78 110 46" fill="none" stroke="url(#rms-gradient)" stroke-width="3" stroke-linecap="round" opacity=".65"/>
+  <circle cx="10" cy="58" r="4" fill="#8128ef"/>
+  <circle cx="110" cy="30" r="4" fill="#348ff1"/>
+</svg>
