@@ -12,6 +12,7 @@
 <sup>1</sup> Saarland University &nbsp;&nbsp;
 <sup>2</sup> Max Planck Institute for Informatics
 
+[![Project website](https://img.shields.io/badge/Project-Website-7625e8)](https://daniyaniazi.github.io/randomized_manifold_smoothing/)
 [![arXiv](https://img.shields.io/badge/arXiv-2611.36126-b31b1b.svg)](https://arxiv.org/abs/2611.36126)
 [![OpenReview](https://img.shields.io/badge/OpenReview-Paper-8c1b13.svg)](https://openreview.net/forum?id=junLsbcJhV)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
