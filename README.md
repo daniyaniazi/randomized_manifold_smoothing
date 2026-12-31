@@ -41,17 +41,15 @@
 
 ## Method and results
 
-For an input \(x\), RMS retrieves \(k\) neighbors from a reference index and fits PCA to the neighborhood. If \(V\) contains the retained directions and \(\lambda\) their eigenvalues, the implementation adds a perturbation of the form \(V\operatorname{diag}(\sqrt{\lambda})z\) to the original input, with Gaussian \(z\). Isotropic smoothing instead adds Gaussian noise directly in all coordinates. The local basis is held fixed while sampling an input's noisy predictions.
+For an input $x$, RMS retrieves $k$ neighbors from a reference index and fits PCA to the neighborhood. If $V$ contains the retained directions and $\lambda$ their eigenvalues, the implementation adds a perturbation of the form $V\operatorname{diag}(\sqrt{\lambda})z$ to the original input, with Gaussian $z$. Isotropic smoothing instead adds Gaussian noise directly in all coordinates. The local basis is held fixed while sampling an input's noisy predictions.
 
 For classification, independent pilot and estimation samples select a class and estimate a confidence bound. The method abstains when it cannot certify a majority. The classification and segmentation experiments compare noise applied to the same fixed base models.
 
 <p align="center"><img src="docs/images/celeba_neighbours_and_noise.png" alt="A CelebA image and its neighbors, followed by manifold and isotropic perturbations" width="100%"></p>
-<p align="center"><em>Top: an input and example nearest neighbors. Middle: PCA-shaped samples. Bottom: isotropic samples. The saved visualization uses σ = 0.5.</em></p>
+<p align="center"><em>Top: an input and example nearest neighbors. Middle: PCA-shaped samples. Bottom: isotropic samples at σ = 0.5.</em></p>
 
 <p align="center"><img src="docs/images/certified_accuracy.png" alt="Certified accuracy versus noise scale for CelebA, CelebA-HQ, and CelebAMask-HQ" width="100%"></p>
-<p align="center"><em>Saved single-run results: classification certified accuracy on CelebA and CelebA-HQ, and certified pixel accuracy on CelebAMask-HQ. Each displayed run evaluated 100 images. This figure uses the existing result files and is not a five-seed aggregate.</em></p>
-
-The two certificate geometries differ: isotropic smoothing uses an ambient-space ball, while PCA-shaped noise produces a region described in the retained local coordinates. Interpret radii and volumes with their corresponding geometry rather than comparing their raw values as if they were the same norm.
+<p align="center"><em>Classification certified accuracy on CelebA and CelebA-HQ, and certified pixel accuracy on CelebAMask-HQ. Each displayed run evaluated 100 images</em></p>
 
 ## Installation
 
