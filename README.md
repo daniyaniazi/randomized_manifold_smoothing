@@ -19,6 +19,9 @@
 
 </div>
 
+<p align="center"><a href="https://daniyaniazi.github.io/randomized_manifold_smoothing/#video"><img src="docs/images/teaser-animation.gif" alt="Animated teaser explaining Randomized Manifold Smoothing" width="85%"></a></p>
+<p align="center"><a href="https://daniyaniazi.github.io/randomized_manifold_smoothing/#video">▶ Watch the teaser on the project website</a></p>
+
 <!-- Overview figure placeholder: add docs/images/overview.png and uncomment below. -->
 <p align="center"><img src="docs/images/Teaser.png" alt="Overview of randomized manifold smoothing" width="95%"></p>
 
@@ -47,9 +50,9 @@ For classification, independent pilot and estimation samples select a class and 
 
 <p align="center"><img src="docs/images/celeba_neighbours_and_noise.png" alt="A CelebA image and its neighbors, followed by manifold and isotropic perturbations" width="100%"></p>
 <p align="center"><em>Top: an input and example nearest neighbors. Middle: PCA-shaped samples. Bottom: isotropic samples at σ = 0.5.</em></p>
-
+<!-- 
 <p align="center"><img src="docs/images/certified_accuracy.png" alt="Certified accuracy versus noise scale for CelebA, CelebA-HQ, and CelebAMask-HQ" width="100%"></p>
-<p align="center"><em>Classification certified accuracy on CelebA and CelebA-HQ, and certified pixel accuracy on CelebAMask-HQ. Each displayed run evaluated 100 images</em></p>
+<p align="center"><em>Classification certified accuracy on CelebA and CelebA-HQ, and certified pixel accuracy on CelebAMask-HQ. Each displayed run evaluated 100 images</em></p> -->
 
 ## Installation
 
