@@ -19,9 +19,6 @@
 
 </div>
 
-<p align="center"><a href="https://daniyaniazi.github.io/randomized_manifold_smoothing/#video"><img src="docs/images/teaser-animation.gif" alt="Animated teaser explaining Randomized Manifold Smoothing" width="85%"></a></p>
-<p align="center"><a href="https://daniyaniazi.github.io/randomized_manifold_smoothing/#video">▶ Watch the teaser on the project website</a></p>
-
 <!-- Overview figure placeholder: add docs/images/overview.png and uncomment below. -->
 <p align="center"><img src="docs/images/Teaser.png" alt="Overview of randomized manifold smoothing" width="95%"></p>
 
@@ -43,6 +40,9 @@
 - [Citation](#citation)
 
 ## Method and results
+
+<p align="center"><a href="https://daniyaniazi.github.io/randomized_manifold_smoothing/#video"><img src="docs/images/teaser-animation.gif" alt="Animated teaser explaining Randomized Manifold Smoothing" width="85%"></a></p>
+<p align="center"><a href="https://daniyaniazi.github.io/randomized_manifold_smoothing/#video">▶ Watch the teaser on the project website</a></p>
 
 For an input $x$, RMS retrieves $k$ neighbors from a reference index and fits PCA to the neighborhood. If $V$ contains the retained directions and $\lambda$ their eigenvalues, the implementation adds a perturbation of the form $V\,\mathrm{diag}(\sqrt{\lambda})\,z$ to the original input, with Gaussian $z$. Isotropic smoothing instead adds Gaussian noise directly in all coordinates. The local basis is held fixed while sampling an input's noisy predictions.
 
